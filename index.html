@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AR Anatomía Médica | Prototipo WebAR</title>
+
+  <!--
+    PROTOTIPO WEBAR PARA EDUCACIÓN MÉDICA
+    Autor docente: adaptar datos institucionales antes de publicar.
+
+    Requisitos:
+    1. Publicar en HTTPS: Netlify, Vercel, GitHub Pages o servidor institucional seguro.
+    2. Abrir desde celular con Chrome/Safari moderno.
+    3. Imprimir o abrir el marcador Hiro:
+       https://raw.githubusercontent.com/AR-js-org/AR.js/master/data/images/hiro.png
+    4. Permitir acceso a cámara cuando el navegador lo solicite.
+
+    Para reemplazar por contenido propio:
+    - Modelos 3D: usar .glb/.gltf livianos en /assets/modelos/
+    - Videos: usar .mp4 en /assets/videos/
+    - Imágenes: usar .png/.jpg/.svg en /assets/imagenes/
+  -->
+
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+  <style>
+    :root {
+      --bg: rgba(6, 18, 33, 0.86);
+      --panel: rgba(255, 255, 255, 0.94);
+      --accent: #1d6f8f;
+      --accent-2: #2a9d8f;
+      --danger: #b33a3a;
+      --text: #10202f;
+      --muted: #5b6773;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1118;
+      color: var(--text);
+    }
+
+    .topbar {
+      position: fixed;
+      top: env(safe-area-inset-top, 0);
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 12px 14px 8px;
+      pointer-events: none;
+    }
+
+    .topbar-card {
+      max-width: 980px;
+      margin: 0 auto;
+      background: var(--bg);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.26);
+      backdrop-filter: blur(10px);
+      pointer-events: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: 0.2px;
+      line-height: 1.2;
+    }
+
+    .brand small {
+      display: block;
+      margin-top: 2px;
+      color: rgba(255,255,255,0.78);
+      font-size: 12px;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #f4a261;
+      box-shadow: 0 0 0 4px rgba(244,162,97,0.15);
+    }
+
+    .status.found .dot {
+      background: #3ddc97;
+      box-shadow: 0 0 0 4px rgba(61,220,151,0.18);
+    }
+
+    .instructions {
+      margin: 10px 0 0;
+      color: rgba(255,255,255,0.86);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: env(safe-area-inset-bottom, 0);
+      z-index: 20;
+      padding: 10px 12px 14px;
+      pointer-events: none;
+    }
+
+    .controls-card {
+      max-width: 980px;
+      margin: 0 auto;
+      background: var(--panel);
+      border: 1px solid rgba(0,0,0,0.08);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: 0 -8px 28px rgba(0,0,0,0.25);
+      pointer-events: auto;
+    }
+
+    .lesson-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .lesson-title strong {
+      font-size: 14px;
+    }
+
+    .lesson-title span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    button, a.action {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 11px;
+      background: #eef3f7;
+      color: #10202f;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+      text-align: center;
+      touch-action: manipulation;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+    }
+
+    button.warning {
+      background: #fff1d6;
+      color: #7a4a00;
+    }
+
+    .meta {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .meta a {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .permission-cover {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background: radial-gradient(circle at top, rgba(29,111,143,0.95), rgba(6,18,33,0.98));
+      color: white;
+    }
+
+    .permission-card {
+      width: min(560px, 100%);
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 26px;
+      padding: 22px;
+      box-shadow: 0 18px 46px rgba(0,0,0,0.34);
+      backdrop-filter: blur(10px);
+    }
+
+    .permission-card h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      line-height: 1.15;
+    }
+
+    .permission-card p {
+      color: rgba(255,255,255,0.86);
+      line-height: 1.45;
+    }
+
+    .permission-card ul {
+      padding-left: 19px;
+      color: rgba(255,255,255,0.86);
+      line-height: 1.45;
+    }
+
+    .permission-card button {
+      width: 100%;
+      margin-top: 10px;
+      padding: 13px 14px;
+      font-size: 15px;
+      background: white;
+      color: #14344a;
+    }
+
+    .hidden { display: none; }
+
+    @media (min-width: 680px) {
+      .button-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .brand h1 { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="permissionCover" class="permission-cover">
+    <section class="permission-card">
+      <h2>AR Anatomía Médica</h2>
+      <p>
+        Prototipo educativo de realidad aumentada para teléfonos móviles. No requiere usuario ni contraseña.
+      </p>
+      <ul>
+        <li>Abra esta web desde el celular.</li>
+        <li>Permita el uso de la cámara cuando el navegador lo solicite.</li>
+        <li>Enfoque el marcador Hiro impreso o abierto en otra pantalla.</li>
+      </ul>
+      <button id="startButton">Iniciar experiencia con cámara</button>
+      <p style="font-size:12px; margin-bottom:0;">
+        Privacidad: este prototipo usa la cámara solo para visualizar realidad aumentada en el navegador. No graba, no almacena imágenes y no solicita datos personales.
+      </p>
+    </section>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-card">
+      <div class="brand">
+        <div>
+          <h1>AR Anatomía Médica</h1>
+          <small>Prototipo WebAR sin login | Clase práctica universitaria</small>
+        </div>
+        <div id="markerStatus" class="status">
+          <span class="dot"></span>
+          <span>Buscando marcador</span>
+        </div>
+      </div>
+      <p class="instructions">
+        Enfoque el marcador Hiro. Seleccione un recurso para superponer modelos, etiquetas, video o fichas educativas sobre el entorno real.
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <a-scene
+      id="scene"
+      embedded
+      vr-mode-ui="enabled: false"
+      renderer="logarithmicDepthBuffer: true; antialias: true; alpha: true"
+      arjs="sourceType: webcam; debugUIEnabled: false; trackingMethod: best;"
+    >
+      <a-assets timeout="10000">
+        <!-- Reemplazar por recursos propios institucionales cuando estén disponibles -->
+        <video
+          id="videoIntro"
+          src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
+          preload="auto"
+          loop
+          muted
+          playsinline
+          crossorigin="anonymous"
+        ></video>
+
+        <img
+          id="vascularImage"
+          alt="Esquema vascular educativo"
+          src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600' viewBox='0 0 900 600'%3E%3Crect width='900' height='600' rx='36' fill='%23f7fbfd'/%3E%3Cpath d='M160 330 C270 160, 430 150, 520 285 C585 380, 690 386, 760 270' fill='none' stroke='%23d62828' stroke-width='34' stroke-linecap='round'/%3E%3Cpath d='M160 395 C285 470, 448 440, 535 350 C610 272, 682 205, 770 205' fill='none' stroke='%231d6f8f' stroke-width='30' stroke-linecap='round'/%3E%3Cpath d='M245 455 C350 320, 438 290, 520 250' fill='none' stroke='%23f4a261' stroke-width='18' stroke-linecap='round' stroke-dasharray='26 20'/%3E%3Ccircle cx='520' cy='285' r='58' fill='%23ffffff' stroke='%230f2333' stroke-width='7'/%3E%3Ctext x='450' y='75' font-family='Arial' font-size='38' fill='%230f2333' font-weight='700' text-anchor='middle'%3EPaquete vasculonervioso%3C/text%3E%3Ctext x='565' y='285' font-family='Arial' font-size='25' fill='%230f2333'%3EZona de reparo%3C/text%3E%3Ctext x='140' y='275' font-family='Arial' font-size='28' fill='%23d62828' font-weight='700'%3EArteria%3C/text%3E%3Ctext x='130' y='455' font-family='Arial' font-size='28' fill='%231d6f8f' font-weight='700'%3EVena%3C/text%3E%3Ctext x='295' y='520' font-family='Arial' font-size='28' fill='%23b76b00' font-weight='700'%3ENervio%3C/text%3E%3C/svg%3E"
+        />
+      </a-assets>
+
+      <a-marker
+        id="hiroMarker"
+        preset="hiro"
+        emitevents="true"
+        smooth="true"
+        smoothCount="8"
+        smoothTolerance="0.01"
+        smoothThreshold="4"
+      >
+        <a-entity id="arContent" position="0 0 0"></a-entity>
+      </a-marker>
+
+      <a-entity camera></a-entity>
+    </a-scene>
+  </main>
+
+  <footer class="controls">
+    <div class="controls-card">
+      <div class="lesson-title">
+        <div>
+          <strong id="lessonName">Corazón 3D</strong><br />
+          <span id="lessonDescription">Modelo inicial con etiquetas anatómicas.</span>
+        </div>
+        <button id="fullscreenButton" class="warning" type="button">Pantalla completa</button>
+      </div>
+
+      <div class="button-row">
+        <button class="primary" type="button" data-lesson="heart">Corazón 3D</button>
+        <button type="button" data-lesson="neurovascular">Vasos y nervio</button>
+        <button type="button" data-lesson="video">Video AR</button>
+        <button type="button" data-lesson="clinical">Ficha clínica</button>
+      </div>
+
+      <div class="meta">
+        <span>Marcador: <a href="https://raw.githubusercontent.com/AR-js-org/AR.js/master/data/images/hiro.png" target="_blank" rel="noopener">abrir Hiro</a></span>
+        <span>Uso sugerido: imprimir marcador o proyectarlo en pantalla.</span>
+        <span>Contenido editable desde el bloque JavaScript <strong>LESSONS</strong>.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const LESSONS = {
+      heart: {
+        name: "Corazón 3D",
+        description: "Modelo inicial con etiquetas anatómicas.",
+        template: `
+          <a-entity position="0 0.05 0">
+            <a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 14000; easing: linear">
+              <a-sphere position="-0.20 0.52 0" radius="0.26" color="#c92a2a" roughness="0.8"></a-sphere>
+              <a-sphere position="0.20 0.52 0" radius="0.26" color="#d94848" roughness="0.8"></a-sphere>
+              <a-cone position="0 0.22 0" radius-bottom="0.44" radius-top="0.08" height="0.62" color="#b71f1f" roughness="0.8"></a-cone>
+              <a-cylinder position="-0.16 0.90 0" radius="0.055" height="0.50" color="#d62828" rotation="0 0 18"></a-cylinder>
+              <a-cylinder position="0.18 0.92 0.02" radius="0.055" height="0.52" color="#1d6f8f" rotation="0 0 -18"></a-cylinder>
+              <a-torus position="0 0.50 0.03" radius="0.37" radius-tubular="0.012" color="#ffffff" opacity="0.65"></a-torus>
+            </a-entity>
+            <a-text value="Corazón\nmodelo 3D" position="-0.95 0.95 0" rotation="-60 0 0" align="left" color="#ffffff" width="2.4"></a-text>
+            <a-text value="Aorta" position="-0.95 0.40 0" rotation="-60 0 0" align="left" color="#ffdddd" width="2"></a-text>
+            <a-text value="Cavidades\ncardíacas" position="0.55 0.42 0" rotation="-60 0 0" align="left" color="#ffffff" width="2"></a-text>
+          </a-entity>
+        `
+      },
+      neurovascular: {
+        name: "Vasos y nervio",
+        description: "Esquema tridimensional para relaciones anatómicas.",
+        template: `
+          <a-entity position="0 0.03 0">
+            <a-plane src="#vascularImage" width="1.9" height="1.25" rotation="-90 0 0" position="0 0.02 0" material="transparent: true"></a-plane>
+            <a-cylinder position="-0.25 0.22 0.01" radius="0.035" height="1.45" color="#d62828" rotation="0 0 66"></a-cylinder>
+            <a-cylinder position="0.10 0.25 0.08" radius="0.032" height="1.38" color="#1d6f8f" rotation="0 0 82"></a-cylinder>
+            <a-cylinder position="0.04 0.35 -0.12" radius="0.020" height="1.05" color="#f4a261" rotation="0 0 48"></a-cylinder>
+            <a-sphere position="0.21 0.62 0" radius="0.11" color="#ffffff" opacity="0.88"></a-sphere>
+            <a-text value="Arteria" position="-0.84 0.72 0" rotation="-60 0 0" color="#ffdddd" width="2"></a-text>
+            <a-text value="Vena" position="-0.84 0.42 0.08" rotation="-60 0 0" color="#d9ecff" width="2"></a-text>
+            <a-text value="Nervio" position="-0.84 0.18 -0.14" rotation="-60 0 0" color="#ffe0ad" width="2"></a-text>
+          </a-entity>
+        `
+      },
+      video: {
+        name: "Video AR",
+        description: "Recurso audiovisual superpuesto sobre el marcador.",
+        template: `
+          <a-entity position="0 0.05 0">
+            <a-plane width="1.75" height="1" rotation="-90 0 0" material="color: #061221; opacity: 0.92"></a-plane>
+            <a-video src="#videoIntro" width="1.55" height="0.88" rotation="-90 0 0" position="0 0.03 0"></a-video>
+            <a-text value="Video educativo\nReemplazar por archivo institucional .mp4" position="-0.78 0.62 0" rotation="-60 0 0" color="#ffffff" width="2.1"></a-text>
+          </a-entity>
+        `
+      },
+      clinical: {
+        name: "Ficha clínica",
+        description: "Texto emergente para integrar anatomía y clínica.",
+        template: `
+          <a-entity position="0 0.05 0">
+            <a-plane width="1.85" height="1.25" rotation="-90 0 0" position="0 0.02 0" color="#ffffff" opacity="0.92"></a-plane>
+            <a-text value="Estación AR: Anatomía aplicada" position="-0.82 0.10 -0.52" rotation="-90 0 0" color="#0f2333" width="1.9" align="left"></a-text>
+            <a-text value="Objetivo:\nIdentificar estructuras, relaciones y reparos anatómicos relevantes para la práctica clínica y quirúrgica." position="-0.82 0.10 -0.28" rotation="-90 0 0" color="#1d3557" width="1.65" align="left"></a-text>
+            <a-text value="Actividad:\n1. Observe el modelo.\n2. Nombre las estructuras.\n3. Explique una correlación clínica.\n4. Responda el cuestionario QR." position="-0.82 0.10 0.12" rotation="-90 0 0" color="#1d3557" width="1.65" align="left"></a-text>
+            <a-box position="0.58 0.12 0.42" depth="0.28" height="0.02" width="0.28" color="#0f2333"></a-box>
+            <a-text value="QR" position="0.48 0.16 0.46" rotation="-90 0 0" color="#ffffff" width="0.7" align="center"></a-text>
+          </a-entity>
+        `
+      }
+    };
+
+    const arContent = document.getElementById("arContent");
+    const lessonName = document.getElementById("lessonName");
+    const lessonDescription = document.getElementById("lessonDescription");
+    const statusBadge = document.getElementById("markerStatus");
+    const statusText = statusBadge.querySelector("span:last-child");
+    const permissionCover = document.getElementById("permissionCover");
+    const startButton = document.getElementById("startButton");
+    const fullscreenButton = document.getElementById("fullscreenButton");
+    const video = document.getElementById("videoIntro");
+    const marker = document.getElementById("hiroMarker");
+
+    function renderLesson(key) {
+      const lesson = LESSONS[key] || LESSONS.heart;
+      lessonName.textContent = lesson.name;
+      lessonDescription.textContent = lesson.description;
+      arContent.innerHTML = lesson.template;
+
+      if (key === "video") {
+        video.play().catch(() => {
+          lessonDescription.textContent = "Toque nuevamente si el video no inicia por restricciones del navegador.";
+        });
+      } else {
+        video.pause();
+      }
+
+      const url = new URL(window.location.href);
+      url.searchParams.set("lesson", key);
+      window.history.replaceState({}, "", url);
+    }
+
+    document.querySelectorAll("[data-lesson]").forEach((button) => {
+      button.addEventListener("click", () => renderLesson(button.dataset.lesson));
+    });
+
+    marker.addEventListener("markerFound", () => {
+      statusBadge.classList.add("found");
+      statusText.textContent = "Marcador detectado";
+    });
+
+    marker.addEventListener("markerLost", () => {
+      statusBadge.classList.remove("found");
+      statusText.textContent = "Buscando marcador";
+    });
+
+    startButton.addEventListener("click", async () => {
+      permissionCover.classList.add("hidden");
+      try {
+        await video.play();
+        video.pause();
+      } catch (error) {
+        // Algunos navegadores bloquean video hasta interacción posterior. No impide la experiencia AR.
+      }
+    });
+
+    fullscreenButton.addEventListener("click", async () => {
+      const element = document.documentElement;
+      if (!document.fullscreenElement && element.requestFullscreen) {
+        await element.requestFullscreen().catch(() => {});
+      } else if (document.exitFullscreen) {
+        await document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    window.addEventListener("load", () => {
+      const params = new URLSearchParams(window.location.search);
+      const selectedLesson = params.get("lesson") || "heart";
+      renderLesson(selectedLesson);
+    });
+  </script>
+</body>
+</html>
